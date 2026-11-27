@@ -279,6 +279,15 @@ jobs:
           target = Path(os.environ['RUNNER_TEMP']) / 'public-logs'
           shutil.rmtree(target, ignore_errors=True)
           target.mkdir(parents=True)
+          # r72 (2026-11-26): stage the reference LTO link logs too - they live outside
+          # WORK/logs and hold the actual error when the fileset-release-reference
+          # link fails (the collected archive logs only carry the exit banner).
+          import glob as _glob
+          for extra in _glob.glob(os.path.join(os.environ['WORK'], 'tree/build/xnu/fileset-reference/lto-*/lto-build.log')):
+              try:
+                  (source / ('reference-' + os.path.basename(os.path.dirname(extra)) + '.log')).write_bytes(Path(extra).read_bytes())
+              except OSError:
+                  pass
           event = Path(os.environ['GITHUB_EVENT_PATH']).read_text()
           import json
           inputs = json.loads(event).get('inputs', {})
