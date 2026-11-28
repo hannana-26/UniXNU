@@ -360,6 +360,11 @@ def main():
         if request.get('appsync'):
             if (request.get('target'), request.get('build')) != ('ios27', '24A446'):
                 raise ValueError('AppSync requires iPadOS 27 build 24A446')
+            if addon is None:
+                # houji (gpu_addon=false): the adapter rides on an addon file. Start from the same empty NGPUADD2 base build_boot_shims
+                # uses (header only: count 0, total length 24), so nothing GPU is built. addon-add-dir.py requires an input file.
+                addon = work / 'appsync-base.bin'
+                addon.write_bytes(b'NGPUADD2' + struct.pack('<IIQ', 0, 0, 24))
             appsync = work / 'appsync'
             mount_work = work / 'appsync-os'
             mount_work.mkdir()
