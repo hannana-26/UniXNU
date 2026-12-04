@@ -30,7 +30,7 @@
 	url = https://github.com/UniXNU/GopFramebuffer.git
 [submodule "drivers/RamBlock"]
 	path = drivers/RamBlock
-	url = https://github.com/UniXNU/RamBlock.git
+	url = https://github.com/hannana-26/RamBlock.git
 [submodule "drivers/VirtioMmioBlock"]
 	path = drivers/VirtioMmioBlock
 	url = https://github.com/UniXNU/VirtioMmioBlock.git
