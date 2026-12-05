@@ -273,9 +273,11 @@ jobs:
           # Only *.log files are copied, with the secrets and the input URLs replaced. Kernels, payloads, disk images,
           # kernelcaches and IPSW members are never uploaded: they derive from Apple software.
           python3 - <<'PY'
-          import os, re, shutil
+          import hashlib, json, os, re, shutil, subprocess, sys
           from pathlib import Path
-          source = Path(os.environ['WORK']) / 'logs'
+          work = Path(os.environ['WORK'])
+          source = work / 'logs'
+          source.mkdir(parents=True, exist_ok=True)
           target = Path(os.environ['RUNNER_TEMP']) / 'public-logs'
           shutil.rmtree(target, ignore_errors=True)
           target.mkdir(parents=True)
@@ -288,8 +290,56 @@ jobs:
                   (source / ('reference-' + os.path.basename(os.path.dirname(extra)) + '.log')).write_bytes(Path(extra).read_bytes())
               except OSError:
                   pass
+          # Preserve full compiler diagnostics and argv before the common sanitizer.
+          storage = work / 'tree/build/sheng-source-storage'
+          for pattern in ('*.log', '*.command.json', 'report.json'):
+              for extra in sorted(storage.glob(pattern)):
+                  name = 'sheng-source-' + extra.name
+                  if not name.endswith('.log'):
+                      name += '.log'
+                  (source / name).write_bytes(extra.read_bytes())
+          obj = work / 'tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
+          for relative in ('iokit/DEVELOPMENT/IOPlatformExpert.cpo.json',
+                           'osfmk/DEVELOPMENT/startup.o.json', 'bsd/DEVELOPMENT/kern_exec.o.json',
+                           'link.filelist'):
+              record = obj / relative
+              if record.is_file():
+                  (source / ('xnu-record-' + relative.replace('/', '-') + '.log')).write_bytes(record.read_bytes())
+          # Explicit metadata/tool commands only: never dump the environment or proprietary inputs.
+          def capture(argv):
+              try:
+                  result = subprocess.run(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+                  return {'argv': [str(arg) for arg in argv], 'exit': result.returncode, 'output': result.stdout}
+              except (OSError, subprocess.TimeoutExpired) as error:
+                  return {'argv': [str(arg) for arg in argv], 'error': str(error)}
+          device = Path(os.environ['UNIXNU_DEVICE'])
+          provenance = {
+              'environment': {key: os.environ.get(key, '') for key in
+                              ('GITHUB_SHA', 'GITHUB_REF_NAME', 'GITHUB_RUN_ID', 'DEVELOPER_DIR', 'DEFCONFIG', 'STEPS', 'WORK')},
+              'os_profile': work.parent.name,
+              'python': sys.version,
+              'commands': [capture(command) for command in
+                           (['git', 'rev-parse', 'HEAD'], ['git', '-C', device, 'rev-parse', 'HEAD'],
+                            ['git', 'submodule', 'status'], ['xcodebuild', '-version'],
+                            ['xcrun', '--sdk', 'iphoneos', '--show-sdk-version'],
+                            ['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'],
+                            ['xcrun', '--find', 'clang'], ['xcrun', 'clang', '--version'])],
+              'sources': {}, 'objects': {}, 'archives': {},
+          }
+          for relative in ('refer/xnu', 'refer/IOStorageFamily', 'drivers/ShengUfs', 'drivers/RamBlock'):
+              directory = work / 'tree' / relative
+              if directory.is_dir():
+                  provenance['sources'][relative] = capture(['git', '-C', directory, 'rev-parse', 'HEAD'])
+          for extra in sorted(storage.glob('*.o')):
+              provenance['objects'][extra.name] = {'bytes': extra.stat().st_size, 'sha256': hashlib.sha256(extra.read_bytes()).hexdigest()}
+          for archive in (storage / 'libShengSourceStorage.a', work / 'tree/build/sheng-ufs/libShengUfs.a'):
+              if archive.is_file():
+                  provenance['archives'][str(archive)] = {
+                      'bytes': archive.stat().st_size, 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
+                      'members': capture(['xcrun', 'ar', 't', archive]),
+                  }
+          (source / 'storage-provenance.log').write_text(json.dumps(provenance, indent=2) + '\n')
           event = Path(os.environ['GITHUB_EVENT_PATH']).read_text()
-          import json
           inputs = json.loads(event).get('inputs', {})
           secrets = [os.environ.get('UNIXNU_UNIQUE_CHIP_ID', ''), inputs.get('trust_cache_url', ''), inputs.get('data_seed_url', '')]
           secrets = [value for value in secrets if value]
@@ -334,7 +384,7 @@ jobs:
             echo "| payload | ${PAYLOAD:-skipped} |"
             echo
             echo "This workflow only checks that the build works. It publishes text logs (7 days) and no images."
-            xcodebuild -version | head -n 1
+            xcodebuild -version
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove proprietary inputs
