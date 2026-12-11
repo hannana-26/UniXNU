@@ -206,6 +206,8 @@ jobs:
           PRE_BUILD: ${{ inputs.pre_build }}
           DEVICE_DIR: ${{ github.workspace }}/device
           GITHUB_TOKEN: ${{ github.token }}
+          # houji r101: key of the encrypted GPU firmware archive (scripts/stage-houji-gpu-firmware.py in the device repo).
+          HOUJI_GPU_FIRMWARE_KEY: ${{ secrets.HOUJI_GPU_FIRMWARE_KEY }}
         run: bash -euo pipefail -c "$PRE_BUILD"
 
       - name: Build kernel
