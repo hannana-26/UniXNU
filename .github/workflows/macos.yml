@@ -218,6 +218,15 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./unixnu build kernel
 
+      - name: Diagnose prelink segment budget (text only)
+        if: always() && steps.check.outcome == 'success'
+        continue-on-error: true
+        env:
+          WORK: ${{ steps.check.outputs.work }}
+        run: |
+          mkdir -p "$WORK/logs"
+          python3 -B scripts/diagnose-prelink-segments.py --work "$WORK" > "$WORK/logs/prelink-segments.log" 2>&1
+
       - name: Build userdata
         id: userdata
         if: contains(inputs.steps, 'userdata')

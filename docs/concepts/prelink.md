@@ -96,3 +96,13 @@ The prelink emits a sparse index. The kernel patch `native-4k-bootstrap-capacity
 - [Build the kernel](/guide/build-kernel) lists the kernel flags.
 - [Four-kilobyte pages](/xnu/four-k-page-tables) explains the page size patches.
 - [Integrity and boot policy](/concepts/security) explains the trust cache path.
+
+## CI segment diagnostics
+
+The macOS workflow runs `scripts/diagnose-prelink-segments.py --work "$WORK"`
+after the kernel step, including failed builds. It writes only metadata to
+`logs/prelink-segments.log`, collected with the existing text logs. The report
+checks the configured kernelcache digest, uses the selected prelink dependency
+closure, and compares native `__DATA_CONST` plus aligned `__LASTDATA_CONST`
+against retained segments. It does not alter either input or the prelink policy.
+Diagnostic errors do not replace the kernel step's result.
