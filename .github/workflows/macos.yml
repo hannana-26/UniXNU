@@ -158,12 +158,15 @@ jobs:
           # failed on the missing validator. Mesa's ir3 parser needs GNU Bison 3+ (-Wcounterexamples) and Xcode's
           # bison is 2.3 (sheng.md), so the keg-only brew bison goes on PATH like unifdef (attempt12 run 48985880555
           # failed generating src/freedreno/ir3/ir3_parser.c with the Xcode one).
-          brew install llvm lld mtools dtc glslang bison
+          brew install llvm lld mtools dtc glslang bison shaderc
           if ! command -v unifdef >/dev/null; then
             brew install unifdef
             echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
           fi
+          # shaderc (glslc, spirv-val) compiles and validates the Turnip smoke shaders
+          # (gen-turnip-smoke-shaders.py:16); keg-only like bison, which Mesa's ir3 parser needs (Xcode ships 2.3).
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix shaderc)/bin" >> "$GITHUB_PATH"
 
       - name: Report the runner toolchain
         run: |
