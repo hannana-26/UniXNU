@@ -154,13 +154,16 @@ jobs:
           # cmake and ninja come with the image. Homebrew LLVM is keg-only and stays off PATH: the driver finds it for
           # the archive builders, and everything else uses Xcode's clang. LLD is a separate formula since LLVM 23;
           # the payload step links the panic screen with ld.lld. glslang (glslangValidator) is required by the Vulkan
-          # runtime build of the AdrenoMetal/Turnip plugin (build-turnip-darwin.py:36); the r101 Metal round is the
-          # first run to reach that path (attempt11 run 48981763445 failed on the missing validator).
+          # runtime build of the AdrenoMetal/Turnip plugin (build-turnip-darwin.py:36); attempt11 run 48981763445
+          # failed on the missing validator. Mesa's ir3 parser needs GNU Bison 3+ (-Wcounterexamples) and Xcode's
+          # bison is 2.3 (sheng.md), so the keg-only brew bison goes on PATH like unifdef (attempt12 run 48985880555
+          # failed generating src/freedreno/ir3/ir3_parser.c with the Xcode one).
           brew install llvm lld mtools dtc glslang
           if ! command -v unifdef >/dev/null; then
             brew install unifdef
             echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
           fi
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
 
       - name: Report the runner toolchain
         run: |
