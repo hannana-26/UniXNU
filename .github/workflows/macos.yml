@@ -153,8 +153,10 @@ jobs:
         run: |
           # cmake and ninja come with the image. Homebrew LLVM is keg-only and stays off PATH: the driver finds it for
           # the archive builders, and everything else uses Xcode's clang. LLD is a separate formula since LLVM 23;
-          # the payload step links the panic screen with ld.lld.
-          brew install llvm lld mtools dtc
+          # the payload step links the panic screen with ld.lld. glslang (glslangValidator) is required by the Vulkan
+          # runtime build of the AdrenoMetal/Turnip plugin (build-turnip-darwin.py:36); the r101 Metal round is the
+          # first run to reach that path (attempt11 run 48981763445 failed on the missing validator).
+          brew install llvm lld mtools dtc glslang
           if ! command -v unifdef >/dev/null; then
             brew install unifdef
             echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
